@@ -1,0 +1,31 @@
+{
+	"name": "ulanzi-pixelclock",
+	"version": "0.1.0",
+	"main": "main.js",
+	"type": "module",
+	"scripts": {
+		"test": "node --test test/*.test.js && node --import ./test/instance/register.js --test test/instance/*.test.js",
+		"mock": "node test/mock-clock.js",
+		"format": "prettier -w .",
+		"lint:raw": "eslint",
+		"lint": "yarn lint:raw .",
+		"package": "companion-module-build"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/bitfocus/companion-module-ulanzi-pixelclock.git"
+	},
+	"engines": {
+		"node": ">=22.8"
+	},
+	"dependencies": {
+		"@companion-module/base": "~1.15.1"
+	},
+	"devDependencies": {
+		"@companion-module/tools": "^2.9.1",
+		"eslint": "^9.23.0",
+		"prettier": "^3.6.2"
+	},
+	"prettier": "@companion-module/tools/.prettierrc.json"
+}
