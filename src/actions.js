@@ -204,7 +204,7 @@ export function getActions(self, caps) {
 		},
 		timer_stop: {
 			name: 'Generic Timer: Stop',
-			options: [{ type: 'checkbox', id: 'hide', label: 'Remove it from the clock', default: true }],
+			options: [{ type: 'checkbox', id: 'hide', label: 'Also hide it from the clock', default: true }],
 			callback: timerRun(async (o) => {
 				self.genericTimer.stop()
 				if (o.hide && self.driver) await self.hideTimer()
@@ -240,7 +240,7 @@ export function getActions(self, caps) {
 					default: 'show',
 					choices: [
 						{ id: 'show', label: 'Show (bring to front)' },
-						{ id: 'hide', label: 'Hide (remove from the clock)' },
+						{ id: 'hide', label: 'Hide' },
 					],
 				},
 			],
@@ -547,7 +547,7 @@ export function getActions(self, caps) {
 		},
 		time_of_day: {
 			name: 'Clock: Show time of day',
-			description: 'The time from the Companion computer\'s clock. Stop it with "Text: Stop live text".',
+			description: 'The time from the Companion computer\'s clock. Hide it with "Text: Hide live text".',
 			options: [
 				{
 					type: 'dropdown',
@@ -594,7 +594,7 @@ export function getActions(self, caps) {
 			}),
 		},
 		live_text_stop: {
-			name: 'Text: Stop live text',
+			name: 'Text: Hide live text',
 			options: [
 				{
 					type: 'textinput',
@@ -603,9 +603,14 @@ export function getActions(self, caps) {
 					default: '',
 					tooltip: 'Blank = the text app from the config',
 				},
-				{ type: 'checkbox', id: 'remove', label: 'Remove it from the clock', default: true },
+				{
+					type: 'checkbox',
+					id: 'remove',
+					label: 'Hide it from the clock (off: stop updating, leave the last text up)',
+					default: true,
+				},
 			],
-			callback: run('Stop live text', async (o) => {
+			callback: run('Hide live text', async (o) => {
 				const app = sanitizeAppName(o.app, self.textApp)
 				self.live.remove(app)
 				if (o.remove) await self.removeApp(app)
@@ -613,7 +618,7 @@ export function getActions(self, caps) {
 			}),
 		},
 		remove_app: {
-			name: 'Text: Remove an app from the clock',
+			name: 'Text: Hide an app from the clock',
 			options: [{ type: 'textinput', id: 'app', label: 'App name', default: '', useVariables: true }],
 			callback: run('Remove app', async (o, context) => {
 				const app = sanitizeAppName(await context.parseVariablesInString(o.app), self.textApp)
@@ -630,7 +635,7 @@ export function getActions(self, caps) {
 			options: [
 				...contentOptions(caps, { defaultColor: WHITE }),
 				{ type: 'number', id: 'duration', label: 'Show for (seconds)', default: 10, min: 1, max: 3600 },
-				{ type: 'checkbox', id: 'hold', label: 'Stay until dismissed', default: false },
+				{ type: 'checkbox', id: 'hold', label: 'Stay until hidden', default: false },
 				...(caps.indicators
 					? [
 							{
@@ -643,7 +648,7 @@ export function getActions(self, caps) {
 							{
 								type: 'textinput',
 								id: 'name',
-								label: 'Name (to dismiss this message by name, optional)',
+								label: 'Name (to hide this message by name, optional)',
 								default: '',
 							},
 						]
@@ -674,11 +679,11 @@ export function getActions(self, caps) {
 			}),
 		},
 		dismiss: {
-			name: 'Message: Dismiss',
+			name: 'Message: Hide',
 			options: caps.indicators
 				? [{ type: 'textinput', id: 'name', label: 'Name (blank = the one on screen)', default: '' }]
 				: [],
-			callback: run('Dismiss', async (o) => {
+			callback: run('Hide message', async (o) => {
 				const emulated = !caps.indicators
 				const returnTo = emulated && self.onScreen ? self.onScreen : self.config.returnApp
 				await self.driver.dismissNotification((o.name ?? '').trim() || undefined, returnTo)

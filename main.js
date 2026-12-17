@@ -1,6 +1,6 @@
 import { InstanceBase, InstanceStatus, runEntrypoint } from '@companion-module/base'
-import { getConfigFields, DEFAULTS } from './src/config.js'
-import { createDriver } from './src/drivers/index.js'
+import { getConfigFields, DEFAULTS, FIRMWARE_LABEL } from './src/config.js'
+import { createDriver, detectFirmware } from './src/drivers/index.js'
 import { ScreenQueue } from './src/screen.js'
 import { GenericTimer } from './src/generic-timer.js'
 import { LiveManager } from './src/live.js'
@@ -112,18 +112,28 @@ class PixelClockInstance extends InstanceBase {
 
 	async connect() {
 		clearTimeout(this.reconnectTimer)
+		if (!['awtrixng', 'tc002stock', 'auto'].includes(this.config.firmware)) {
+			this.updateStatus(InstanceStatus.BadConfig, 'Choose the firmware on the clock')
+			return
+		}
 		if (!this.target.host) {
 			this.updateStatus(InstanceStatus.BadConfig, 'Enter the clock IP address')
 			return
 		}
 
 		this.updateStatus(InstanceStatus.Connecting)
-		const driver = await createDriver(this.config.firmware, this.target)
-		if (!driver) {
-			this.updateStatus(InstanceStatus.ConnectionFailure, 'No AWTRIX NG or TC002 found at this address')
-			this.reconnectTimer = setTimeout(() => this.connect(), RECONNECT_MS)
-			return
+		if (this.config.firmware === 'auto') {
+			// A connection made before the firmware had to be chosen: detect it once and save it
+			const found = await detectFirmware(this.target)
+			if (!found) {
+				this.updateStatus(InstanceStatus.ConnectionFailure, 'No AWTRIX NG or TC002 found at this address')
+				this.reconnectTimer = setTimeout(() => this.connect(), RECONNECT_MS)
+				return
+			}
+			this.config = { ...this.config, firmware: found }
+			this.saveConfig(this.config)
 		}
+		const driver = createDriver(this.config.firmware, this.target)
 
 		this.driver = driver
 		try {
@@ -133,10 +143,20 @@ class PixelClockInstance extends InstanceBase {
 			this.log('info', `Connected: ${driver.label} ${this.deviceState.version} on ${this.deviceState.board}`)
 		} catch (e) {
 			this.connected = false
-			this.updateStatus(
-				e.status === 401 ? InstanceStatus.BadConfig : InstanceStatus.ConnectionFailure,
-				e.status === 401 ? 'Wrong username or password' : e.message,
-			)
+			if (e.status === 401) {
+				this.updateStatus(InstanceStatus.BadConfig, 'Wrong username or password')
+			} else {
+				// Answering, but as the other firmware? Say so instead of a bare HTTP error
+				const found = await detectFirmware(this.target)
+				if (found && found !== this.config.firmware) {
+					this.updateStatus(
+						InstanceStatus.BadConfig,
+						`This clock runs ${FIRMWARE_LABEL[found]}: change "Firmware on the clock"`,
+					)
+				} else {
+					this.updateStatus(InstanceStatus.ConnectionFailure, e.message)
+				}
+			}
 		}
 
 		// Capabilities may differ from the last driver: redefine everything
@@ -302,7 +322,21 @@ class PixelClockInstance extends InstanceBase {
 		this.checkFeedbacks('on_clock', 'live_level')
 	}
 
+	/** speaker_* variables; empty when no Speaker Timer is running. */
+	setSpeakerVars(result) {
+		const ms = (v) => (Number.isFinite(v) ? Math.round(v) : '')
+		const t = result?.speakerTimer
+		this.setVars({
+			speaker_display: t ? result.content.text : '',
+			speaker_level: t && Number.isFinite(t.leftMs) ? result.level : '',
+			speaker_duration_ms: ms(t?.totalMs),
+			speaker_elapsed_ms: ms(t?.elapsedMs),
+			speaker_remaining_ms: ms(t?.leftMs),
+		})
+	}
+
 	forgetApp(app) {
+		if (this.appTags.get(app)?.kind === 'speaker') this.setSpeakerVars(null)
 		this.appTags.delete(app)
 		if (this.onScreen === app) this.onScreen = null
 		this.checkFeedbacks('on_clock', 'live_level')
@@ -353,6 +387,7 @@ class PixelClockInstance extends InstanceBase {
 	// ---------- live text ----------
 
 	onLiveRender(binding, result) {
+		if (result.speakerTimer) this.setSpeakerVars(result)
 		if (!this.driver || !this.connected) return
 		this.queue.push(binding.app, { ...result.content, hold: true }, { switchTo: binding.switchPending })
 		binding.switchPending = false

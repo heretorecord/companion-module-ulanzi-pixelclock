@@ -17,13 +17,13 @@ after(async () => {
 	for (const s of servers) s.close()
 })
 
-async function setup(flavour, board) {
+async function setup(flavour, board, firmware = flavour === 'stock' ? 'tc002stock' : 'awtrixng') {
 	const mock = createMockClock({ flavour, board, quiet: true })
 	const port = await listen(mock.server)
 	servers.push(mock.server)
 	const inst = new Instance('test')
 	instances.push(inst)
-	await inst.init({ host: '127.0.0.1', port, firmware: 'auto', companionUrl: 'http://10.0.0.5:8000', liveRefresh: 100 })
+	await inst.init({ host: '127.0.0.1', port, firmware, companionUrl: 'http://10.0.0.5:8000', liveRefresh: 100 })
 	return { inst, mock }
 }
 
@@ -141,10 +141,26 @@ test('Stock TC002: limited actions, timer and messages still work', async () => 
 	await inst.runAction('timer_stop', { hide: true })
 })
 
+test('Firmware: must be chosen; old "auto" connections detect and save it; a wrong choice says so', async () => {
+	const fresh = new Instance('test')
+	instances.push(fresh)
+	await fresh.init({ host: '127.0.0.1' })
+	assert.equal(fresh.status, 'bad_config')
+	assert.match(fresh.statusMessage, /Choose the firmware/)
+
+	const { inst: old } = await setup('stock', undefined, 'auto')
+	assert.equal(old.status, 'ok')
+	assert.equal(old.savedConfig.firmware, 'tc002stock', 'detected once and saved')
+
+	const { inst: wrong } = await setup('stock', undefined, 'awtrixng')
+	assert.equal(wrong.status, 'bad_config')
+	assert.match(wrong.statusMessage, /runs the Ulanzi stock firmware/)
+})
+
 test('No host configured: bad config status, timer still usable', async () => {
 	const inst = new Instance('test')
 	instances.push(inst)
-	await inst.init({ host: '' })
+	await inst.init({ host: '', firmware: 'awtrixng' })
 	assert.equal(inst.status, 'bad_config')
 	await inst.runAction('timer_start', { mode: 'down', duration: '1:00', show: false })
 	assert.equal(inst.values.timer_display, '1:00')
@@ -201,8 +217,10 @@ test('Feedbacks: background = what is on the clock, text colour = state', async 
 	await inst.pressPreset('tod_stop')
 	assert.equal(on({ what: 'time_of_day' }), false)
 
-	await inst.pressPreset('timer_stop')
+	const before = inst.genericTimer.state
+	await inst.pressPreset('timer_stop') // HIDE
 	assert.equal(on({ what: 'timer' }), false)
+	assert.equal(inst.genericTimer.state, before, 'HIDE leaves the timer as it was')
 })
 
 test('Stock TC002: pressing another button during a message ends it, no switch back later', async () => {
@@ -251,6 +269,11 @@ test('Speaker Timer: duration - elapsed, wrap-up bar and colours, variables, pre
 	inst.externalVariables = { 'show:dur': '300000', 'show:el': '301000' }
 	await wait(150)
 	assert.equal(shown(), '+00:01 #FF0000', 'overtime')
+	assert.equal(inst.values.speaker_display, '+00:01')
+	assert.equal(inst.values.speaker_level, 'overtime')
+	assert.equal(inst.values.speaker_duration_ms, 300000)
+	assert.equal(inst.values.speaker_elapsed_ms, 301000)
+	assert.equal(inst.values.speaker_remaining_ms, -1000)
 	assert.ok(
 		bar().every((c) => c === 0xe01010),
 		'whole bar red',
@@ -310,5 +333,7 @@ test('Speaker Timer: duration - elapsed, wrap-up bar and colours, variables, pre
 	await inst.pressPreset('speaker_stop')
 	await wait(50)
 	assert.equal(app(), undefined)
-	assert.equal(inst.genericTimer.state, 'stopped')
+	assert.equal(inst.values.speaker_display, '', 'variables cleared when hidden')
+	assert.equal(inst.values.speaker_remaining_ms, '')
+	assert.equal(inst.genericTimer.state, 'running', 'HIDE only hides: the elapsed time keeps counting')
 })

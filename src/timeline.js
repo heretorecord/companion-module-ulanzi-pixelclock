@@ -124,5 +124,7 @@ export function renderWrapupBar({ width, height, leftMs, totalMs, yellowMs = 0, 
 		if (overtime) return rgb(WRAPUP_COLORS.red)
 		return rgb(i < elapsed ? WRAPUP_COLORS.track : WRAPUP_COLORS[z])
 	})
-	return { x: 0, y: L.barY, w: width, h: L.barH, pixels: [...row, ...row] }
+	// Short screens (TC001, 8 rows) get a 1-pixel bar so the time keeps most of the height
+	const h = height >= 16 ? L.barH : 1
+	return { x: 0, y: height - h, w: width, h, pixels: Array.from({ length: h }, () => row).flat() }
 }

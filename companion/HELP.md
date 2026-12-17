@@ -18,8 +18,11 @@ AWTRIX 3 is discontinued and its API differs from AWTRIX NG, so it is not suppor
 1. Put the clock on the same network as Companion and note its IP address.
    - AWTRIX NG shows it when it starts, or open `http://awtrixng-xxxxxx.local`.
    - Stock TC002: Ulanzi Studio's device page, or your router's DHCP list.
-2. Add this connection and enter the IP address. **Firmware: Detect automatically** works for both.
-3. AWTRIX NG only: if you turned on HTTP authentication on the clock, enter the username and password.
+2. Add this connection and pick **Firmware on the clock** first: AWTRIX NG or Ulanzi stock firmware (TC002 only). The rest of the settings appear once you've chosen, showing only what that firmware uses.
+3. Enter the IP address.
+4. AWTRIX NG only: if you turned on HTTP authentication on the clock, enter the username and password.
+
+If you pick the wrong firmware, the connection status says which firmware the clock actually runs. Connections made with older versions that were set to detect automatically check once and save the answer.
 
 ### Generic Timer
 
@@ -48,12 +51,18 @@ On the stock TC002 a message now returns to whatever was on screen before it, su
 - The time is white, orange from the yellow wrap-up (default 60 s), red from the red wrap-up (default 15 s), then red `+00:01`, `+00:02` once over.
 - A bar along the bottom empties from left to right: green, orange, red. The elapsed part stays as a very dim grey, and the whole bar turns red once over.
 
-The **Speaker Timer** presets work out of the box: elapsed comes from this module's own timer, which **START**, **PAUSE / RESUME** and **RESET** control without showing it. To follow another app instead, edit the SPEAKER TIMER button and put its variables in Duration and Elapsed.
+The **Speaker Timer** presets work out of the box: elapsed comes from this module's own timer, which **START**, **PAUSE / RESUME** and **RESET** control without showing it. To follow another app instead, edit the SPEAKER TIMER button and put its variables in Duration and Elapsed. **HIDE** takes it off the clock; the time keeps counting, so pressing SPEAKER TIMER again shows it where it is now.
+
+Variables while a Speaker Timer is on the clock (empty otherwise):
+
+- `speaker_display`: the time as shown, e.g. `04:59` or `+00:12`
+- `speaker_level`: `normal`, `warning` (yellow wrap-up), `critical` (red wrap-up) or `overtime`
+- `speaker_duration_ms`, `speaker_elapsed_ms`, `speaker_remaining_ms`: in milliseconds; remaining is negative once over
 
 ### Time of day
 
 **Clock: Show time of day** shows the time from the Companion computer's clock, in 24 or 12 hour format, with or without seconds, in your colour.
-Presets: **Clock → TIME OF DAY 24H / 12H**. Stop it with **STOP TIME** (or _Text: Stop live text_).
+Presets: **Clock → TIME OF DAY 24H / 12H**. Hide it with **HIDE** (or _Text: Hide live text_).
 It uses the text app, so it takes turns with live text and the Speaker Timer rather than running alongside them.
 
 ### Live text from any variable
@@ -66,7 +75,7 @@ every _Live text refresh_ ms (connection config), and only changes are sent to t
 
 **Message: Show a message** shows a message for a set time.
 
-- AWTRIX NG: a real notification over the current app, with blink, sound, "show even when the display is off" and named messages you can dismiss individually.
+- AWTRIX NG: a real notification over the current app, with blink, sound, "show even when the display is off" and named messages you can hide one by one.
 - Stock TC002: the message is shown in its own app, then the clock goes back to the app set in _Return to after a message_ (default `tools:1`, the clock face).
 
 ### Tally (AWTRIX NG)

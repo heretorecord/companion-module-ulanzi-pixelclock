@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createMockClock } from './mock-clock.js'
-import { createDriver } from '../src/drivers/index.js'
+import { createDriver, detectFirmware } from '../src/drivers/index.js'
 import { largeTextWidth, Tc002StockDriver } from '../src/drivers/tc002stock.js'
 
 const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)))
@@ -20,12 +20,11 @@ after(() => {
 	stock.server.close()
 })
 
-test('auto-detects both firmwares', async () => {
-	const a = await createDriver('auto', { host: '127.0.0.1', port: ngPort })
-	const b = await createDriver('auto', { host: '127.0.0.1', port: stockPort })
-	assert.equal(a.id, 'awtrixng')
-	assert.equal(b.id, 'tc002stock')
-	assert.equal(await createDriver('auto', { host: '127.0.0.1', port: 1 }), null)
+test('detects both firmwares', async () => {
+	assert.equal(await detectFirmware({ host: '127.0.0.1', port: ngPort }), 'awtrixng')
+	assert.equal(await detectFirmware({ host: '127.0.0.1', port: stockPort }), 'tc002stock')
+	assert.equal(await detectFirmware({ host: '127.0.0.1', port: 1 }), null)
+	assert.equal(createDriver('', { host: 'x' }), null, 'no firmware chosen: no driver')
 })
 
 test('AWTRIX NG: probe, pushed app, switch, notification, indicator', async () => {

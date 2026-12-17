@@ -185,12 +185,16 @@ export class LiveManager {
 				extra.value = isOvertime(leftMs) ? leftMs / 1000 : Math.max(0, leftMs) / 1000
 				extra.timeline = { leftMs, totalMs, running: true }
 				extra.matrix = this.getMatrix()
+				extra.speakerTimer = { totalMs, leftMs, elapsedMs: totalMs - leftMs }
 			} else {
 				shown = '--:--'
+				extra.speakerTimer = { totalMs: NaN, leftMs: NaN, elapsedMs: NaN }
 			}
 		}
 		if (this.bindings.get(b.app) !== b) return // replaced or removed meanwhile
-		this.onRender(b, renderLive(b, shown, value, progress, extra))
+		const result = renderLive(b, shown, value, progress, extra)
+		if (extra.speakerTimer) result.speakerTimer = extra.speakerTimer // for the speaker_* variables
+		this.onRender(b, result)
 	}
 
 	async tick() {

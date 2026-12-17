@@ -3,7 +3,7 @@ import { Regex } from '@companion-module/base'
 export const DEFAULTS = {
 	host: '',
 	port: 80,
-	firmware: 'auto',
+	firmware: '', // the user chooses; 'auto' is only kept for connections made before
 	user: '',
 	pass: '',
 	pollInterval: 5,
@@ -15,17 +15,50 @@ export const DEFAULTS = {
 	companionUrl: '',
 }
 
+export const FIRMWARE_LABEL = {
+	awtrixng: 'AWTRIX NG',
+	tc002stock: 'the Ulanzi stock firmware',
+}
+
+const ng = (o) => o.firmware === 'awtrixng'
+const stock = (o) => o.firmware === 'tc002stock'
+// Companion's UI runs each isVisible on its own (it is sent as source text), so each
+// one must be self-contained: no calls to other functions in this file.
+const chosen = (o) => o.firmware === 'awtrixng' || o.firmware === 'tc002stock'
+
 export function getConfigFields() {
 	return [
 		{
-			type: 'static-text',
-			id: 'info',
+			type: 'dropdown',
+			id: 'firmware',
+			label: 'Firmware on the clock',
 			width: 12,
-			label: 'Information',
-			value:
-				'Works with the Ulanzi TC001 and TC002 running <b>AWTRIX NG</b>, and with the TC002 on its <b>stock Ulanzi firmware</b>. ' +
-				'The stock TC002 firmware has fewer features: no notifications, indicators, sound or blinking, and ASCII text only.',
+			default: DEFAULTS.firmware,
+			choices: [
+				{ id: '', label: 'Choose…' },
+				{ id: 'awtrixng', label: 'AWTRIX NG (TC001 or TC002)' },
+				{ id: 'tc002stock', label: 'Ulanzi stock firmware (TC002)' },
+			],
 		},
+		{
+			type: 'static-text',
+			id: 'infoChoose',
+			width: 12,
+			label: '',
+			value: 'Choose the firmware your clock runs. The settings for it appear below.',
+			isVisible: (o) => o.firmware !== 'awtrixng' && o.firmware !== 'tc002stock',
+		},
+		{
+			type: 'static-text',
+			id: 'infoStock',
+			width: 12,
+			label: '',
+			value:
+				'The stock firmware has fewer features than AWTRIX NG: no notifications (messages use their own app), no indicators, sound or blinking, and ASCII text only.',
+			isVisible: stock,
+		},
+
+		// ---- Connection
 		{
 			type: 'textinput',
 			id: 'host',
@@ -33,6 +66,7 @@ export function getConfigFields() {
 			width: 8,
 			default: DEFAULTS.host,
 			regex: Regex.HOSTNAME,
+			isVisible: chosen,
 		},
 		{
 			type: 'number',
@@ -42,18 +76,23 @@ export function getConfigFields() {
 			min: 1,
 			max: 65535,
 			default: DEFAULTS.port,
+			isVisible: chosen,
 		},
 		{
-			type: 'dropdown',
-			id: 'firmware',
-			label: 'Firmware',
+			type: 'textinput',
+			id: 'user',
+			label: 'Username (only if HTTP auth is on)',
 			width: 6,
-			default: DEFAULTS.firmware,
-			choices: [
-				{ id: 'auto', label: 'Detect automatically' },
-				{ id: 'awtrixng', label: 'AWTRIX NG (TC001 / TC002)' },
-				{ id: 'tc002stock', label: 'Ulanzi stock firmware (TC002)' },
-			],
+			default: DEFAULTS.user,
+			isVisible: ng,
+		},
+		{
+			type: 'secret-text',
+			id: 'pass',
+			label: 'Password',
+			width: 6,
+			default: DEFAULTS.pass,
+			isVisible: ng,
 		},
 		{
 			type: 'number',
@@ -63,20 +102,7 @@ export function getConfigFields() {
 			min: 1,
 			max: 60,
 			default: DEFAULTS.pollInterval,
-		},
-		{
-			type: 'textinput',
-			id: 'user',
-			label: 'Username (AWTRIX NG, only if HTTP auth is enabled)',
-			width: 6,
-			default: DEFAULTS.user,
-		},
-		{
-			type: 'secret-text',
-			id: 'pass',
-			label: 'Password',
-			width: 6,
-			default: DEFAULTS.pass,
+			isVisible: chosen,
 		},
 		{
 			type: 'number',
@@ -87,51 +113,61 @@ export function getConfigFields() {
 			min: 100,
 			max: 5000,
 			default: DEFAULTS.liveRefresh,
+			isVisible: chosen,
 		},
 		{
 			type: 'textinput',
 			id: 'companionUrl',
-			label: 'Companion address for clock button events (AWTRIX NG)',
+			label: 'Companion address for clock button events',
 			tooltip:
-				'e.g. http://192.168.1.10:8000 — the address the clock can reach Companion on. Use the "Enable button events" action to register it on the clock.',
-			width: 6,
+				'e.g. http://192.168.1.10:8000, the address the clock can reach Companion on. Use the "Enable button events" action to register it on the clock.',
+			width: 12,
 			default: DEFAULTS.companionUrl,
+			isVisible: ng,
 		},
+
+		// ---- App names
 		{
 			type: 'static-text',
 			id: 'advanced',
 			width: 12,
 			label: 'App names',
 			value: 'Names of the apps this module creates on the clock (letters, numbers, - and _ only).',
+			isVisible: chosen,
 		},
 		{
 			type: 'textinput',
 			id: 'timerApp',
 			label: 'Generic Timer app',
-			width: 4,
+			width: 6,
 			default: DEFAULTS.timerApp,
+			isVisible: chosen,
 		},
 		{
 			type: 'textinput',
 			id: 'textApp',
 			label: 'Text app',
-			width: 4,
+			width: 6,
 			default: DEFAULTS.textApp,
+			isVisible: chosen,
 		},
 		{
 			type: 'textinput',
 			id: 'messageApp',
-			label: 'Message app (stock TC002)',
-			width: 4,
+			label: 'Message app',
+			width: 6,
 			default: DEFAULTS.messageApp,
+			isVisible: stock,
 		},
 		{
 			type: 'textinput',
 			id: 'returnApp',
-			label: 'Return to after a message (stock TC002)',
-			tooltip: 'A custom app name, or a built-in as type:index, e.g. tools:1 for the clock.',
+			label: 'Return to after a message',
+			tooltip:
+				'Used when nothing of this module was on screen before the message. A custom app name, or a built-in as type:index, e.g. tools:1 for the clock.',
 			width: 6,
 			default: DEFAULTS.returnApp,
+			isVisible: stock,
 		},
 	]
 }

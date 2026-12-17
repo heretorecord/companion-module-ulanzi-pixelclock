@@ -78,4 +78,9 @@ test('wrap-up bar: zones over the whole duration, elapsed turns dim grey from th
 	const over = renderWrapupBar({ width: 10, height: 16, leftMs: -2000, totalMs: 100000 })
 	assert.ok(over.pixels.every((c) => c === 0xe01010))
 	assert.equal(renderWrapupBar({ width: 10, height: 16, leftMs: 0, totalMs: 0 }), null)
+	// TC001 (8 rows): one row, on the bottom line
+	const short = renderWrapupBar({ width: 32, height: 8, leftMs: 60000, totalMs: 100000 })
+	assert.deepEqual([short.y, short.h, short.pixels.length], [7, 1, 32])
+	const tall = renderWrapupBar({ width: 52, height: 16, leftMs: 60000, totalMs: 100000 })
+	assert.deepEqual([tall.y, tall.h, tall.pixels.length], [14, 2, 104])
 })

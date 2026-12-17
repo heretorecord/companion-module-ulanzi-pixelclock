@@ -61,7 +61,7 @@ export function getPresets(caps) {
 	)
 	add(
 		'tod_stop',
-		button('Clock', 'Stop showing the time of day', 'TIME\\nOFF', [
+		button('Clock', 'Hide the time of day', 'HIDE', [
 			{ actionId: 'live_text_stop', options: { app: '', remove: true } },
 		]),
 	)
@@ -128,9 +128,9 @@ export function getPresets(caps) {
 		]),
 	)
 	add(
-		'timer_stop',
-		button('Generic Timer', 'Stop and remove from the clock', 'STOP', [
-			{ actionId: 'timer_stop', options: { hide: true } },
+		'timer_stop', // id kept so existing setups don't change
+		button('Generic Timer', 'Hide from the clock (the timer keeps running)', 'HIDE', [
+			{ actionId: 'timer_visibility', options: { show: 'hide' } },
 		]),
 	)
 
@@ -169,10 +169,7 @@ export function getPresets(caps) {
 			),
 		)
 	}
-	add(
-		'msg_dismiss',
-		button('Messages', 'Dismiss the message', 'CLEAR', [{ actionId: 'dismiss', options: { name: '' } }]),
-	)
+	add('msg_dismiss', button('Messages', 'Hide the message', 'HIDE', [{ actionId: 'dismiss', options: { name: '' } }]))
 
 	// ---------- Speaker Timer ----------
 	// Duration and elapsed accept variables. Out of the box, elapsed comes from this
@@ -224,9 +221,8 @@ export function getPresets(caps) {
 	)
 	add(
 		'speaker_stop',
-		button('Speaker Timer', 'Stop and remove the Speaker Timer from the clock', 'STOP', [
+		button('Speaker Timer', 'Hide the Speaker Timer from the clock (the time keeps running)', 'HIDE', [
 			{ actionId: 'live_text_stop', options: { app: '', remove: true } },
-			{ actionId: 'timer_stop', options: { hide: false } },
 		]),
 	)
 

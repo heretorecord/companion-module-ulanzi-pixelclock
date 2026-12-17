@@ -14,6 +14,12 @@ export function getVariables(caps) {
 		{ variableId: 'timer_remaining_s', name: 'Generic Timer: seconds left (negative in overtime)' },
 		{ variableId: 'timer_elapsed_s', name: 'Generic Timer: seconds elapsed' },
 
+		{ variableId: 'speaker_display', name: 'Speaker Timer: display text (04:58, +00:12 when over)' },
+		{ variableId: 'speaker_level', name: 'Speaker Timer: level (normal / warning / critical / overtime)' },
+		{ variableId: 'speaker_duration_ms', name: 'Speaker Timer: duration (ms)' },
+		{ variableId: 'speaker_elapsed_ms', name: 'Speaker Timer: elapsed (ms, past the duration when over)' },
+		{ variableId: 'speaker_remaining_ms', name: 'Speaker Timer: time left (ms, negative when over)' },
+
 		{ variableId: 'live_text', name: 'Live text: last text sent' },
 		{ variableId: 'live_level', name: 'Live text: level' },
 	]

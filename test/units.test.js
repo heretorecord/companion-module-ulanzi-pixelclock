@@ -322,3 +322,20 @@ test('LiveManager: a lost variable lookup does not stop the updates', async () =
 	live.destroy()
 	assert.ok(renders.length >= 3, `kept updating after the lost lookup (${renders.length} renders)`)
 })
+
+test('config isVisible rules work on their own, as in the Companion UI', async () => {
+	const { getConfigFields } = await import('../src/config.js')
+	const shown = (firmware) =>
+		getConfigFields()
+			.filter((f) => {
+				if (!f.isVisible) return true
+				// Companion sends the function as source text and rebuilds it without this file's scope
+				const fn = new Function(`return (${f.isVisible.toString()})`)()
+				return fn({ firmware })
+			})
+			.map((f) => f.id)
+	assert.ok(shown('').includes('infoChoose'))
+	assert.ok(!shown('').includes('host'))
+	assert.ok(shown('awtrixng').includes('user') && !shown('awtrixng').includes('messageApp'))
+	assert.ok(shown('tc002stock').includes('messageApp') && !shown('tc002stock').includes('user'))
+})
