@@ -36,19 +36,19 @@ export function getFeedbacks(self, caps) {
 					],
 				},
 			],
-			callback: (fb) => self.timer.state === fb.options.state,
+			callback: (fb) => self.genericTimer.state === fb.options.state,
 		},
 		timer_level: {
 			type: 'boolean',
 			name: 'Generic Timer: warning level',
 			defaultStyle: { color: combineRgb(255, 60, 60) },
 			options: [{ type: 'dropdown', id: 'level', label: 'Level', default: 'overtime', choices: LEVEL_CHOICES }],
-			callback: (fb) => self.timer.state !== 'stopped' && self.timer.level() === fb.options.level,
+			callback: (fb) => self.genericTimer.state !== 'stopped' && self.genericTimer.level() === fb.options.level,
 		},
 		live_level: {
 			type: 'boolean',
 			name: 'Live text: warning level',
-			description: 'The level of what the text app follows (Rundown Studio, Stagetimer.io or live text)',
+			description: 'The level of what the text app follows (Speaker Timer or live text)',
 			defaultStyle: { color: combineRgb(255, 60, 60) },
 			options: [
 				{ type: 'dropdown', id: 'level', label: 'Level', default: 'overtime', choices: LEVEL_CHOICES },
@@ -60,8 +60,6 @@ export function getFeedbacks(self, caps) {
 					choices: [
 						{ id: 'any', label: 'Anything' },
 						{ id: 'speaker', label: 'Speaker Timer' },
-						{ id: 'rundown', label: 'Rundown Studio' },
-						{ id: 'stagetimer', label: 'Stagetimer.io' },
 						{ id: 'live', label: 'Live text' },
 					],
 				},
@@ -87,30 +85,12 @@ export function getFeedbacks(self, caps) {
 					choices: [
 						{ id: 'timer', label: 'Generic Timer' },
 						{ id: 'speaker', label: 'Speaker Timer' },
-						{ id: 'rundown', label: 'Rundown Studio' },
-						{ id: 'stagetimer', label: 'Stagetimer.io' },
 						{ id: 'time_of_day', label: 'Time of day' },
 						{ id: 'message', label: 'A message' },
 						{ id: 'live', label: 'Live text' },
 						{ id: 'text', label: 'Text' },
 						{ id: 'app', label: 'An app, by name' },
 					],
-				},
-				{
-					type: 'dropdown',
-					id: 'show',
-					label: 'Showing',
-					default: 'any',
-					choices: [
-						{ id: 'any', label: 'Anything' },
-						{ id: 'timeleft', label: 'Time left' },
-						{ id: 'title', label: 'Current title / name' },
-						{ id: 'next_title', label: 'Next title / name' },
-						{ id: 'timeelapsed_mmss', label: 'Time elapsed (Rundown Studio)' },
-						{ id: 'message', label: 'Current message (Stagetimer.io)' },
-						{ id: 'timeofday', label: 'Time of day' },
-					],
-					isVisible: (o) => o.what === 'rundown' || o.what === 'stagetimer',
 				},
 				{
 					type: 'dropdown',
@@ -234,11 +214,6 @@ export function showingMatches(showing, o) {
 	if (o.what === 'app') return !!showing.app && (!String(o.text ?? '').trim() || same(showing.app, o.text))
 	if (showing.kind !== o.what) return false
 	switch (o.what) {
-		case 'rundown':
-		case 'stagetimer':
-			if (!o.show || o.show === 'any') return true
-			if (o.show === 'timeleft') return String(showing.show ?? '').startsWith('timeleft')
-			return showing.show === o.show
 		case 'time_of_day':
 			if (!o.format || o.format === 'any') return true
 			return (o.format === '24') === String(showing.format ?? '').startsWith('H')

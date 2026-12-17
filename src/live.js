@@ -1,8 +1,8 @@
 // Live text: keep an app on the clock in sync with Companion variables,
-// e.g. $(rundown-studio:currentcue_timeleft_mmss). Re-evaluated on an interval;
+// or show a Speaker Timer computed from them. Re-evaluated on an interval;
 // the ScreenQueue only sends when the rendered result actually changes.
 import { levelFor, parseNumericish, formatTime, parseDuration } from './utils.js'
-import { renderTimeline, renderWrapupBar, timelineLayout } from './timeline.js'
+import { renderWrapupBar, timelineLayout } from './timeline.js'
 
 const TICK_TIMEOUT_MS = 2000
 
@@ -12,27 +12,23 @@ const TICK_TIMEOUT_MS = 2000
  * @property {string} [textTpl]
  * @property {() => string} [textFn]  computed text, used instead of textTpl
  * @property {string} [valueTpl]    numeric value used for colour thresholds
- * @property {{msTpl: string, format: 'auto'|'mmss'|'hhmmss'}} [timeText]
- *           build the text from a time-left value in ms: "+" and the overtime colour when over
  * @property {number} [warnAt]
  * @property {number} [critAt]
  * @property {object} colors        { normal, warning, critical, overtime }
  * @property {string} [progressTpl] 0-100
- * @property {[string, string]} [progressRatioTpl] numerator / denominator templates, shown as a percentage
  * @property {string} [font]
  * @property {boolean} [blinkOvertime]
- * @property {{leftTpl: string, totalTpl: string, stateTpl?: string, runningValue?: string, style?: 'rundown'|'wrapup', yellowSec?: number, redSec?: number}} [timeline]
- *           Rundown Studio style progress bar: time left and total in ms, and whether it is running
- * @property {{durationTpl: string, elapsedTpl: string, durationUnit: 'time'|'ms', elapsedUnit: 'time'|'ms', second?: 'elapsed'|'left', format: 'auto'|'mmss'|'hhmmss'}} [speaker]
+ * @property {{yellowSec?: number, redSec?: number}} [timeline]  wrap-up bar zones (Speaker Timer)
+ * @property {{durationTpl: string, elapsedTpl: string, durationUnit: 'time'|'ms', elapsedUnit: 'time'|'ms', second?: 'elapsed'|'left', format: 'auto'|'mmss'|'hhmmss'}} [speakerTimer]
  *           Speaker Timer: time left = duration - elapsed, shown with the wrap-up bar
  */
 
 /**
  * A duration, elapsed or time-left value: "5:00", "1:30:00", "90" (seconds), or milliseconds.
  * NaN if unreadable. With signed (time left), a leading "-" or "+" means over time and gives
- * a negative number: Stagetimer.io writes -12000, Rundown Studio +00:12.
+ * a negative number: "-12000" and "+00:12" are both 12 s over.
  */
-export function readSpeakerValue(str, unit = 'time', signed = false) {
+export function readSpeakerTimerValue(str, unit = 'time', signed = false) {
 	let s = String(str ?? '').trim()
 	let over = false
 	if (/^[+-]/.test(s)) {
@@ -45,8 +41,8 @@ export function readSpeakerValue(str, unit = 'time', signed = false) {
 }
 
 /**
- * Read a value where overtime is marked by a leading sign. Rundown Studio uses "+"
- * ("+12" = 12 s over); others use "-". Returns a number that is negative in overtime.
+ * Read a value where overtime is marked by a leading sign: "+" ("+12" = 12 s over) or "-".
+ * Returns a number that is negative in overtime.
  */
 export function signedValue(str, overtimeSign = '-') {
 	const s = String(str ?? '').trim()
@@ -64,7 +60,7 @@ export function signedValue(str, overtimeSign = '-') {
 export function formatTimeLeft(ms, format = 'mmss') {
 	const over = isOvertime(ms)
 	const secs = over ? Math.floor(-ms / 1000) : Math.max(0, Math.ceil(ms / 1000))
-	// 'auto': mm:ss under an hour (like Rundown Studio), h:mm:ss from an hour
+	// 'auto': mm:ss under an hour, h:mm:ss from an hour
 	const fmt = format === 'auto' ? (secs >= 3600 ? 'auto' : 'mmss') : format
 	return (over ? '+' : '') + formatTime(secs * 1000, fmt, 'down')
 }
@@ -98,8 +94,7 @@ export function renderLive(binding, text, valueStr, progressStr, extra = {}) {
 	if (binding.font) content.font = binding.font
 	if (level === 'overtime' && binding.blinkOvertime) content.blinkMs = 1000
 	if (binding.timeline && extra.timeline && extra.matrix) {
-		const draw = binding.timeline.style === 'wrapup' ? renderWrapupBar : renderTimeline
-		const overlay = draw({
+		const overlay = renderWrapupBar({
 			...extra.matrix,
 			...extra.timeline,
 			yellowMs: (binding.timeline.yellowSec ?? 0) * 1000,
@@ -110,7 +105,7 @@ export function renderLive(binding, text, valueStr, progressStr, extra = {}) {
 			const rect = timelineLayout(extra.matrix.width, extra.matrix.height).textRect
 			if (rect) content.textRect = rect
 		}
-	} else if (binding.progressTpl || binding.progressRatioTpl) {
+	} else if (binding.progressTpl) {
 		const p = parseFloat(progressStr)
 		if (Number.isFinite(p)) {
 			content.progress = Math.max(0, Math.min(100, p))
@@ -168,59 +163,31 @@ export class LiveManager {
 	}
 
 	async evaluate(b) {
-		const [text, value, progressRaw, num, den] = await Promise.all([
+		const [text, value, progress] = await Promise.all([
 			b.textFn ? Promise.resolve(b.textFn()) : this.parse(b.textTpl ?? ''),
 			b.valueTpl ? this.parse(b.valueTpl) : Promise.resolve(''),
 			b.progressTpl ? this.parse(b.progressTpl) : Promise.resolve(''),
-			b.progressRatioTpl ? this.parse(b.progressRatioTpl[0]) : Promise.resolve(''),
-			b.progressRatioTpl ? this.parse(b.progressRatioTpl[1]) : Promise.resolve(''),
 		])
-		let progress = progressRaw
-		if (b.progressRatioTpl) {
-			// e.g. time left / duration: overtime ("-…") reads as an empty bar
-			const n = signedValue(num, b.overtimeSign ?? '-')
-			const d = signedValue(den, '-')
-			progress = Number.isFinite(n) && Number.isFinite(d) && d > 0 ? String(Math.max(0, (n / d) * 100)) : ''
-		}
 		const extra = {}
 		let shown = text
-		if (b.timeText) {
-			const ms = signedValue(await this.parse(b.timeText.msTpl), b.overtimeSign ?? '-')
-			if (Number.isFinite(ms)) {
-				shown = formatTimeLeft(ms, b.timeText.format)
-				// Overtime (red) only from +00:01; until then the value counts as 0 or more
-				extra.value = isOvertime(ms) ? ms / 1000 : Math.max(0, ms) / 1000
-			}
-		}
-		if (b.speaker) {
-			const [durRaw, elRaw] = await Promise.all([this.parse(b.speaker.durationTpl), this.parse(b.speaker.elapsedTpl)])
-			const totalMs = readSpeakerValue(durRaw, b.speaker.durationUnit)
-			const second = readSpeakerValue(elRaw, b.speaker.elapsedUnit, b.speaker.second === 'left')
+		if (b.speakerTimer) {
+			const [durRaw, elRaw] = await Promise.all([
+				this.parse(b.speakerTimer.durationTpl),
+				this.parse(b.speakerTimer.elapsedTpl),
+			])
+			const totalMs = readSpeakerTimerValue(durRaw, b.speakerTimer.durationUnit)
+			const second = readSpeakerTimerValue(elRaw, b.speakerTimer.elapsedUnit, b.speakerTimer.second === 'left')
 			if (Number.isFinite(totalMs)) {
 				// Blank or unreadable = not started: the full duration is left
 				let leftMs = totalMs
-				if (Number.isFinite(second)) leftMs = b.speaker.second === 'left' ? second : totalMs - second
-				shown = formatTimeLeft(leftMs, b.speaker.format)
+				if (Number.isFinite(second)) leftMs = b.speakerTimer.second === 'left' ? second : totalMs - second
+				shown = formatTimeLeft(leftMs, b.speakerTimer.format)
 				extra.value = isOvertime(leftMs) ? leftMs / 1000 : Math.max(0, leftMs) / 1000
 				extra.timeline = { leftMs, totalMs, running: true }
 				extra.matrix = this.getMatrix()
 			} else {
 				shown = '--:--'
 			}
-		} else if (b.timeline) {
-			const [left, total, state] = await Promise.all([
-				this.parse(b.timeline.leftTpl),
-				this.parse(b.timeline.totalTpl),
-				b.timeline.stateTpl ? this.parse(b.timeline.stateTpl) : Promise.resolve(''),
-			])
-			extra.timeline = {
-				leftMs: signedValue(left, b.overtimeSign ?? '-'),
-				totalMs: signedValue(total, '-'),
-				running: b.timeline.stateTpl
-					? state.trim().toLowerCase() === (b.timeline.runningValue ?? 'running').toLowerCase()
-					: true,
-			}
-			extra.matrix = this.getMatrix()
 		}
 		if (this.bindings.get(b.app) !== b) return // replaced or removed meanwhile
 		this.onRender(b, renderLive(b, shown, value, progress, extra))

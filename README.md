@@ -1,6 +1,6 @@
 # companion-module-ulanzi-pixelclock
 
-[Bitfocus Companion](https://bitfocus.io/companion) module for the Ulanzi TC001 and TC002 pixel clocks: stage timer, live text from Companion variables (Rundown Studio and Stagetimer.io built in), messages, tally indicators and display control.
+[Bitfocus Companion](https://bitfocus.io/companion) module for the Ulanzi TC001 and TC002 pixel clocks: Generic Timer, Speaker Timer, live text from any Companion variables, messages, tally indicators and display control.
 
 Works with **AWTRIX NG** on the TC001 and TC002, and with the **stock Ulanzi firmware** on the TC002.
 See [HELP.md](./companion/HELP.md) for what each firmware supports.
@@ -32,7 +32,7 @@ Point a Companion connection at `127.0.0.1` with the mock's port. Every request 
 | `main.js`                   | Instance: connection, polling, timer loop, live text, button webhook |
 | `src/drivers/awtrixng.js`   | AWTRIX NG HTTP API (`/api/v1/...`)                                   |
 | `src/drivers/tc002stock.js` | Ulanzi stock TC002 HTTP API                                          |
-| `src/timer.js`              | Stage timer engine                                                   |
+| `src/generic-timer.js`      | Generic Timer engine                                                 |
 | `src/live.js`               | Variable-driven live text with colour thresholds                     |
 | `src/screen.js`             | Push queue: one request in flight per app, newest content wins       |
 | `test/instance/`            | Runs the real `main.js` with a fake `@companion-module/base`         |

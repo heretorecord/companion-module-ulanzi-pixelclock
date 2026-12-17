@@ -2,7 +2,7 @@
 	"id": "ulanzi-pixelclock",
 	"name": "ulanzi-pixelclock",
 	"shortname": "Ulanzi Pixel Clock",
-	"description": "Stage timer, messages and tally for the Ulanzi TC001 and TC002 pixel clocks (AWTRIX NG or stock TC002 firmware)",
+	"description": "Generic Timer, Speaker Timer, messages and tally for the Ulanzi TC001 and TC002 pixel clocks (AWTRIX NG or stock TC002 firmware)",
 	"version": "0.0.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-ulanzi-pixelclock.git",
@@ -22,14 +22,5 @@
 	},
 	"manufacturer": "Ulanzi",
 	"products": ["TC001 Smart Pixel Clock", "TC002 Pixel Clock"],
-	"keywords": [
-		"AWTRIX",
-		"Pixel Clock",
-		"Stage Timer",
-		"Countdown",
-		"Tally",
-		"Confidence Monitor",
-		"Rundown Studio",
-		"Stagetimer.io"
-	]
+	"keywords": ["AWTRIX", "Pixel Clock", "Stage Timer", "Countdown", "Tally", "Confidence Monitor", "Speaker Timer"]
 }

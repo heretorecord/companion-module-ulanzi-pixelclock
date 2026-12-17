@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { toHex, toAscii, parseDuration, formatTime, levelFor, sanitizeAppName, formatClock } from '../src/utils.js'
-import { StageTimer } from '../src/timer.js'
+import { GenericTimer } from '../src/generic-timer.js'
 import { renderLive, signedValue, formatTimeLeft, isOvertime } from '../src/live.js'
 import { ScreenQueue } from '../src/screen.js'
 import { indicatorOn } from '../src/feedbacks.js'
@@ -56,9 +56,9 @@ test('levelFor', () => {
 	assert.equal(levelFor(5, 0, 0), 'normal')
 })
 
-test('StageTimer countdown, levels, overtime, end event', () => {
+test('GenericTimer countdown, levels, overtime, end event', () => {
 	let t = 0
-	const timer = new StageTimer(() => t)
+	const timer = new GenericTimer(() => t)
 	timer.style.warnSec = 60
 	timer.style.critSec = 10
 	timer.start('down', 70000)
@@ -87,9 +87,9 @@ test('StageTimer countdown, levels, overtime, end event', () => {
 	assert.equal(r.remainingSec, -12)
 })
 
-test('StageTimer pause, resume, adjust, hold at zero', () => {
+test('GenericTimer pause, resume, adjust, hold at zero', () => {
 	let t = 0
-	const timer = new StageTimer(() => t)
+	const timer = new GenericTimer(() => t)
 	timer.start('down', 60000)
 	t = 10000
 	timer.pause()
@@ -109,9 +109,9 @@ test('StageTimer pause, resume, adjust, hold at zero', () => {
 	assert.equal(timer.render().display, '0:00')
 })
 
-test('StageTimer load paused and count up', () => {
+test('GenericTimer load paused and count up', () => {
 	let t = 0
-	const timer = new StageTimer(() => t)
+	const timer = new GenericTimer(() => t)
 	timer.set('down', 600000)
 	t = 30000
 	assert.equal(timer.state, 'paused')
@@ -123,16 +123,16 @@ test('StageTimer load paused and count up', () => {
 	assert.equal(timer.level(), 'normal')
 })
 
-test('StageTimer progress bar', () => {
+test('GenericTimer progress bar', () => {
 	let t = 0
-	const timer = new StageTimer(() => t)
+	const timer = new GenericTimer(() => t)
 	timer.style.progress = 'simple'
 	timer.start('down', 100000)
 	t = 25000
 	assert.equal(Math.round(timer.render().content.progress), 75)
 })
 
-test('signedValue handles Rundown Studio "+" overtime', () => {
+test('signedValue handles "+" overtime', () => {
 	assert.equal(signedValue('+12', '+'), -12)
 	assert.equal(signedValue('12', '+'), 12)
 	assert.equal(signedValue('+00:12', '+'), -12)
@@ -232,16 +232,16 @@ test('formatClock', () => {
 	assert.equal(formatClock(new Date(2026, 0, 1, 9, 7, 3), 'HH:mm:ss'), '09:07:03')
 })
 
-test('formatTimeLeft matches Rundown Studio, with "+" in overtime', () => {
+test('formatTimeLeft counts down, with "+" in overtime', () => {
 	assert.equal(formatTimeLeft(270000), '04:30')
-	assert.equal(formatTimeLeft(7400), '00:08') // rounds up like Rundown Studio
+	assert.equal(formatTimeLeft(7400), '00:08') // rounds up while counting down
 	assert.equal(formatTimeLeft(-7400), '+00:07')
 	assert.equal(formatTimeLeft(-400), '00:00') // first second past zero is still 00:00
 	assert.equal(formatTimeLeft(-3725000, 'hhmmss'), '+01:02:05')
 	assert.equal(formatTimeLeft(3900000), '65:00') // total minutes
 })
 
-test('Rundown Studio countdown: 00:03 00:02 00:01 00:00 white, then +00:01 +00:02 red', () => {
+test('countdown: 00:03 00:02 00:01 00:00 white, then +00:01 +00:02 red', () => {
 	// Sample in the middle of each displayed second
 	const seq = [2500, 1500, 500, -500, -1500, -2500].map((ms) => [formatTimeLeft(ms), isOvertime(ms)])
 	assert.deepEqual(seq, [
@@ -259,9 +259,9 @@ test('Rundown Studio countdown: 00:03 00:02 00:01 00:00 white, then +00:01 +00:0
 	assert.equal(formatTimeLeft(-1000), '+00:01')
 })
 
-test('StageTimer stays white until overtime by default', () => {
+test('GenericTimer stays white until overtime by default', () => {
 	let t = 0
-	const timer = new StageTimer(() => t)
+	const timer = new GenericTimer(() => t)
 	timer.start('down', 60000)
 	t = 55000
 	assert.equal(timer.level(), 'normal', '5 s left is still white')
@@ -284,30 +284,26 @@ test('showingMatches', async () => {
 	const { showingMatches } = await import('../src/feedbacks.js')
 	assert.equal(showingMatches(null, { what: 'timer' }), false)
 	assert.equal(showingMatches({ kind: 'timer', app: 't' }, { what: 'timer' }), true)
-	assert.equal(
-		showingMatches({ kind: 'rundown', show: 'timeleft_hhmmss' }, { what: 'rundown', show: 'timeleft' }),
-		true,
-	)
-	assert.equal(showingMatches({ kind: 'rundown', show: 'title' }, { what: 'rundown', show: 'any' }), true)
-	assert.equal(showingMatches({ kind: 'rundown', show: 'title' }, { what: 'stagetimer', show: 'any' }), false)
+	assert.equal(showingMatches({ kind: 'speaker', app: 'companiontext' }, { what: 'speaker' }), true)
+	assert.equal(showingMatches({ kind: 'speaker' }, { what: 'live' }), false)
 	assert.equal(showingMatches({ kind: 'time_of_day', format: 'h:mm a' }, { what: 'time_of_day', format: '12' }), true)
 	assert.equal(showingMatches({ kind: 'message', text: 'Wrap up' }, { what: 'message', text: 'WRAP UP' }), true)
 	assert.equal(showingMatches({ kind: 'text', app: 'companiontext' }, { what: 'app', text: 'companiontext' }), true)
 })
 
-test('readSpeakerValue', async () => {
-	const { readSpeakerValue } = await import('../src/live.js')
-	assert.equal(readSpeakerValue('5:00'), 300000)
-	assert.equal(readSpeakerValue('1:30:00'), 5400000)
-	assert.equal(readSpeakerValue('90'), 90000)
-	assert.equal(readSpeakerValue('+01:15'), 75000)
-	assert.equal(readSpeakerValue('300000', 'ms'), 300000)
-	assert.ok(Number.isNaN(readSpeakerValue('', 'time')))
-	assert.ok(Number.isNaN(readSpeakerValue('abc')))
+test('readSpeakerTimerValue', async () => {
+	const { readSpeakerTimerValue } = await import('../src/live.js')
+	assert.equal(readSpeakerTimerValue('5:00'), 300000)
+	assert.equal(readSpeakerTimerValue('1:30:00'), 5400000)
+	assert.equal(readSpeakerTimerValue('90'), 90000)
+	assert.equal(readSpeakerTimerValue('+01:15'), 75000)
+	assert.equal(readSpeakerTimerValue('300000', 'ms'), 300000)
+	assert.ok(Number.isNaN(readSpeakerTimerValue('', 'time')))
+	assert.ok(Number.isNaN(readSpeakerTimerValue('abc')))
 	// time left: a leading sign means over time
-	assert.equal(readSpeakerValue('-12000', 'ms', true), -12000)
-	assert.equal(readSpeakerValue('+00:12', 'time', true), -12000)
-	assert.equal(readSpeakerValue('120000', 'ms', true), 120000)
+	assert.equal(readSpeakerTimerValue('-12000', 'ms', true), -12000)
+	assert.equal(readSpeakerTimerValue('+00:12', 'time', true), -12000)
+	assert.equal(readSpeakerTimerValue('120000', 'ms', true), 120000)
 })
 
 test('LiveManager: a lost variable lookup does not stop the updates', async () => {

@@ -2,7 +2,7 @@ import { InstanceBase, InstanceStatus, runEntrypoint } from '@companion-module/b
 import { getConfigFields, DEFAULTS } from './src/config.js'
 import { createDriver } from './src/drivers/index.js'
 import { ScreenQueue } from './src/screen.js'
-import { StageTimer } from './src/timer.js'
+import { GenericTimer } from './src/generic-timer.js'
 import { LiveManager } from './src/live.js'
 import { getActions } from './src/actions.js'
 import { getFeedbacks } from './src/feedbacks.js'
@@ -27,7 +27,7 @@ class PixelClockInstance extends InstanceBase {
 		this.timerRender = null
 		this.liveLevels = {}
 		this.onScreen = null // app this module last brought to the front (or the clock reported)
-		this.appTags = new Map() // app -> what it shows: { kind: 'timer' | 'rundown' | ..., ... }
+		this.appTags = new Map() // app -> what it shows: { kind: 'timer' | 'speaker' | 'live' | ..., ... }
 		this.message = null // { text, until } while a message is on the clock
 		this.lastErrorLog = 0
 	}
@@ -35,7 +35,7 @@ class PixelClockInstance extends InstanceBase {
 	async init(config) {
 		this.config = { ...DEFAULTS, ...config }
 
-		this.timer = new StageTimer()
+		this.genericTimer = new GenericTimer()
 		this.queue = new ScreenQueue(
 			async (app, content, opts) => {
 				if (!this.driver) return
@@ -243,15 +243,15 @@ class PixelClockInstance extends InstanceBase {
 		this.updateTimerVars(true)
 	}
 
-	// ---------- stage timer ----------
+	// ---------- Generic Timer ----------
 
 	timerTick() {
-		if (this.timer.checkEnded()) this.onTimerEnd()
+		if (this.genericTimer.checkEnded()) this.onTimerEnd()
 		this.updateTimerVars(false)
 	}
 
 	updateTimerVars(force) {
-		const r = this.timer.render(this.driver?.matrix)
+		const r = this.genericTimer.render(this.driver?.matrix)
 		const prev = this.timerRender
 		this.timerRender = r
 		if (force || !prev || prev.display !== r.display || prev.state !== r.state || prev.level !== r.level) {
@@ -275,7 +275,7 @@ class PixelClockInstance extends InstanceBase {
 	showTimer() {
 		this.timerShown = true
 		this.tagApp(this.timerApp, { kind: 'timer' })
-		const r = this.timer.render(this.driver?.matrix)
+		const r = this.genericTimer.render(this.driver?.matrix)
 		this.queue.push(this.timerApp, { ...r.content, hold: true }, { switchTo: true })
 	}
 
@@ -344,7 +344,7 @@ class PixelClockInstance extends InstanceBase {
 	}
 
 	onTimerEnd() {
-		const end = this.timer.endAction ?? {}
+		const end = this.genericTimer.endAction ?? {}
 		if (end.sound && this.driver?.capabilities.sound) {
 			this.driver.playSound(end.sound).catch((e) => this.logError('End sound failed', e))
 		}

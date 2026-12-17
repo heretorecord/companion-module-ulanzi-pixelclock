@@ -18,7 +18,7 @@ test('layout on the TC002 (52x16) and TC001 (32x8)', () => {
 	assert.equal(s.textRect, null)
 })
 
-test('last five seconds follow Rundown Studio', () => {
+test('last five seconds squares', () => {
 	assert.deepEqual(squareStates(10000, true), ['future', 'future', 'future', 'future', 'future'])
 	assert.deepEqual(squareStates(4500, true), ['now', 'future', 'future', 'future', 'future'])
 	assert.deepEqual(squareStates(3500, true), ['past', 'now', 'future', 'future', 'future'])
@@ -63,7 +63,7 @@ test('nothing to draw without a duration', () => {
 	assert.equal(renderTimeline({ width: 52, height: 16, leftMs: 0, totalMs: 0, running: true }), null)
 })
 
-test('Stagetimer.io wrap-up bar: zones over the whole duration, elapsed clears from the left', async () => {
+test('wrap-up bar: zones over the whole duration, elapsed turns dim grey from the left', async () => {
 	const { wrapupZones, renderWrapupBar } = await import('../src/timeline.js')
 	// 100 s over 10 px: yellow at 30 s = last 3 px, red at 10 s = last px
 	assert.deepEqual(

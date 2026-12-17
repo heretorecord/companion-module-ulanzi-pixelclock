@@ -1,10 +1,10 @@
-// Stage timer that runs inside the module and renders to the clock.
+// Generic Timer: runs inside the module and renders to the clock.
 import { formatTime, levelFor } from './utils.js'
 import { renderTimeline, timelineLayout } from './timeline.js'
 
 export const TIMER_STATES = ['stopped', 'running', 'paused']
 
-export class StageTimer {
+export class GenericTimer {
 	constructor(now = () => Date.now()) {
 		this.now = now
 		this.mode = 'down' // 'down' | 'up'

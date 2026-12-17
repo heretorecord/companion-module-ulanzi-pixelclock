@@ -1,11 +1,12 @@
-// Pixel version of Rundown Studio's transport progress bar
-// (client/src/features/rundown/transport/TransportProgressBar.tsx):
+// Progress bars drawn pixel by pixel along the bottom of the clock.
+//
+// Gradient bar (Generic Timer, "Gradient bar with the last 5 seconds"):
 //  - a 2-pixel blue → red gradient bar; the elapsed part is darkened by 70% (no playhead pin)
 //  - five "last 5 seconds" squares: bright red until their second, white during it,
 //    dim afterwards; in overtime all dim, flashing white every other second while running
 // Pure functions: no Companion or network dependencies.
 
-// Tailwind v4 colours used by Rundown Studio
+// Bar colours
 export const COLORS = {
 	blue500: [0x2b, 0x7f, 0xff],
 	red600: [0xe7, 0x00, 0x0b],
@@ -41,7 +42,7 @@ export function timelineLayout(width, height) {
 	}
 }
 
-/** State of each of the five squares, as in Rundown Studio. */
+/** State of each of the five "last seconds" squares. */
 export function squareStates(leftMs, running) {
 	const overtime = leftMs <= 0
 	const flash = running ? overtime && Math.ceil(leftMs / 1000) % 2 === 0 : false
@@ -87,7 +88,7 @@ export function renderTimeline({ width, height, leftMs, totalMs, running }) {
 	return { x: 0, y: L.barY, w: width, h: L.barH, pixels: px }
 }
 
-// Stagetimer.io style: one bar laid out over the whole duration, green, then orange for the
+// Wrap-up bar (Speaker Timer): one bar laid out over the whole duration, green, then orange for the
 // yellow wrap-up and red for the red wrap-up; the elapsed part turns a dim grey from the left.
 export const WRAPUP_COLORS = {
 	green: [0x4c, 0xaf, 0x50],
@@ -109,7 +110,7 @@ export function wrapupZones(width, totalMs, yellowMs = 0, redMs = 0) {
 }
 
 /**
- * Render the Stagetimer.io style bar along the bottom (full width, 2 pixels high).
+ * Render the wrap-up bar along the bottom (full width, 2 pixels high).
  * In overtime the whole bar is red.
  * @param {{width:number, height:number, leftMs:number, totalMs:number, yellowMs?:number, redMs?:number}} p
  */

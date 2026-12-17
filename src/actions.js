@@ -1,5 +1,4 @@
 import { toHex, parseDuration, sanitizeAppName, formatClock } from './utils.js'
-import { SOURCES } from './sources.js'
 import { WRAPUP_COLORS } from './timeline.js'
 
 const rgbInt = ([r, g, b]) => (r << 16) | (g << 8) | b
@@ -109,155 +108,9 @@ export function getActions(self, caps) {
 		self.updateTimerVars(true)
 	}
 
-	/** "Show on the clock" action for a show-control app (Rundown Studio, Stagetimer.io, ...). */
-	const sourceAction = (src, key) => {
-		const countdown = (o) => String(o.show ?? 'timeleft_auto').startsWith('timeleft')
-		const wrapup = (o) => countdown(o) && (o.bar ?? src.defaultBar ?? 'timeline') === 'wrapup'
-		const ownLevels = (o) => countdown(o) && !wrapup(o)
-		return {
-			name: `${src.name}: Show on the clock`,
-			description: `Follows the ${src.name} module. Needs a ${src.name} connection in this Companion; enter its connection label.`,
-			options: [
-				{ type: 'textinput', id: 'label', label: `${src.name} connection label`, default: src.defaultLabel },
-				{
-					type: 'dropdown',
-					id: 'show',
-					label: 'Show',
-					default: 'timeleft_auto',
-					choices: [
-						{ id: 'timeleft_auto', label: `Current ${src.item}: time left (mm:ss, h:mm:ss from an hour)` },
-						{ id: 'timeleft_mmss', label: `Current ${src.item}: time left (mm:ss)` },
-						{ id: 'timeleft_hhmmss', label: `Current ${src.item}: time left (hh:mm:ss)` },
-						...Object.entries(src.texts).map(([id, t]) => ({ id, label: t.label })),
-					],
-				},
-				{
-					type: 'number',
-					id: 'warnAt',
-					label: 'Warning at (seconds left, 0 = off)',
-					default: 0,
-					min: 0,
-					max: 86400,
-					isVisible: ownLevels,
-				},
-				{
-					type: 'number',
-					id: 'critAt',
-					label: 'Critical at (seconds left, 0 = off)',
-					default: 0,
-					min: 0,
-					max: 86400,
-					isVisible: ownLevels,
-				},
-				{ type: 'colorpicker', id: 'normal', label: 'Normal colour', default: WHITE },
-				{ type: 'colorpicker', id: 'warning', label: 'Warning colour', default: AMBER, isVisible: ownLevels },
-				{ type: 'colorpicker', id: 'critical', label: 'Critical colour', default: RED, isVisible: ownLevels },
-				{ type: 'colorpicker', id: 'overtime', label: 'Overtime colour', default: RED, isVisible: countdown },
-				...(caps.blink
-					? [
-							{
-								type: 'checkbox',
-								id: 'blinkOvertime',
-								label: 'Blink in overtime',
-								default: false,
-								isVisible: countdown,
-							},
-						]
-					: []),
-				{
-					type: 'dropdown',
-					id: 'bar',
-					label: 'Progress',
-					default: src.defaultBar ?? 'timeline',
-					choices: [
-						{ id: 'wrapup', label: 'Stagetimer.io style (green, orange, red wrap-up)' },
-						{ id: 'timeline', label: 'Rundown Studio style (gradient bar, last 5 seconds)' },
-						{ id: 'simple', label: 'Simple bar' },
-						{ id: 'none', label: 'None' },
-					],
-					isVisible: countdown,
-				},
-				{
-					type: 'number',
-					id: 'yellowAt',
-					label: 'Yellow wrap-up: bar and text turn orange (seconds left, 0 = off)',
-					tooltip: 'Match the wrap-up times of your timer; Companion cannot read them',
-					default: 60,
-					min: 0,
-					max: 86400,
-					isVisible: wrapup,
-				},
-				{
-					type: 'number',
-					id: 'redAt',
-					label: 'Red wrap-up: bar and text turn red (seconds left, 0 = off)',
-					tooltip: 'Match the wrap-up times of your timer; Companion cannot read them',
-					default: 15,
-					min: 0,
-					max: 86400,
-					isVisible: wrapup,
-				},
-				{
-					type: 'textinput',
-					id: 'app',
-					label: 'App name',
-					default: '',
-					tooltip: 'Blank = the text app from the config',
-				},
-			],
-			callback: run(src.name, async (o) => {
-				const label = (o.label || src.defaultLabel).trim()
-				const v = (name) => `$(${label}:${name})`
-				const isCountdown = countdown(o)
-				const textDef = src.texts[o.show]
-				const app = sanitizeAppName(o.app, self.textApp)
-				self.queue.reset(app)
-				self.tagApp(app, { kind: key, show: o.show })
-				await self.live.set({
-					app,
-					textTpl: textDef ? v(textDef.variable) : '',
-					// Time left is built from the ms value: "+00:12" and the overtime colour when over
-					timeText: isCountdown
-						? {
-								msTpl: v(src.leftMs),
-								format: { timeleft_auto: 'auto', timeleft_hhmmss: 'hhmmss' }[o.show] ?? 'mmss',
-							}
-						: undefined,
-					// Stagetimer.io style: the text follows the bar's wrap-up zones and colours
-					warnAt: Number(wrapup(o) ? o.yellowAt : o.warnAt) || 0,
-					critAt: Number(wrapup(o) ? o.redAt : o.critAt) || 0,
-					colors: {
-						normal: toHex(o.normal),
-						warning: wrapup(o) ? toHex(rgbInt(WRAPUP_COLORS.orange)) : toHex(o.warning),
-						critical: wrapup(o) ? toHex(rgbInt(WRAPUP_COLORS.red)) : toHex(o.critical),
-						overtime: toHex(o.overtime),
-					},
-					blinkOvertime: !!o.blinkOvertime,
-					progressRatioTpl: isCountdown && o.bar === 'simple' ? [v(src.leftMs), v(src.totalMs)] : undefined,
-					timeline:
-						isCountdown && (o.bar === 'timeline' || o.bar === 'wrapup')
-							? {
-									style: o.bar === 'wrapup' ? 'wrapup' : 'rundown',
-									yellowSec: Number(o.yellowAt) || 0,
-									redSec: Number(o.redAt) || 0,
-									leftTpl: v(src.leftMs),
-									totalTpl: v(src.totalMs),
-									stateTpl: v(src.state.variable),
-									runningValue: src.state.running,
-								}
-							: undefined,
-					overtimeSign: src.overtimeSign,
-					font: caps.background ? 'small' : 'large',
-					scroll: textDef?.scroll ? undefined : false,
-					switchPending: true,
-				})
-			}),
-		}
-	}
-
 	/** The parts of a Speaker Timer binding that come from the options (updated live). */
-	const speakerFields = (o) => ({
-		speaker: {
+	const speakerTimerFields = (o) => ({
+		speakerTimer: {
 			durationTpl: String(o.duration ?? '5:00'),
 			elapsedTpl: String(o.elapsed ?? ''),
 			durationUnit: o.durationUnit === 'ms' ? 'ms' : 'time',
@@ -265,7 +118,7 @@ export function getActions(self, caps) {
 			second: o.second === 'left' ? 'left' : 'elapsed',
 			format: o.format || 'auto',
 		},
-		timeline: { style: 'wrapup', yellowSec: Number(o.yellowAt ?? 60) || 0, redSec: Number(o.redAt ?? 15) || 0 },
+		timeline: { yellowSec: Number(o.yellowAt ?? 60) || 0, redSec: Number(o.redAt ?? 15) || 0 },
 		warnAt: Number(o.yellowAt ?? 60) || 0,
 		critAt: Number(o.redAt ?? 15) || 0,
 		colors: {
@@ -303,7 +156,7 @@ export function getActions(self, caps) {
 			],
 			callback: timerRun(async (o, context) => {
 				const ms = o.mode === 'down' ? await parseDurationOpt(o.duration, context) : 0
-				self.timer.start(o.mode, ms)
+				self.genericTimer.start(o.mode, ms)
 				if (o.show) self.showTimer()
 			}),
 		},
@@ -325,7 +178,7 @@ export function getActions(self, caps) {
 			],
 			callback: timerRun(async (o, context) => {
 				const ms = o.mode === 'down' ? await parseDurationOpt(o.duration, context) : 0
-				self.timer.set(o.mode, ms)
+				self.genericTimer.set(o.mode, ms)
 				if (o.show) self.showTimer()
 			}),
 		},
@@ -346,14 +199,14 @@ export function getActions(self, caps) {
 				},
 			],
 			callback: timerRun(async (o) => {
-				self.timer[o.op]()
+				self.genericTimer[o.op]()
 			}),
 		},
 		timer_stop: {
 			name: 'Generic Timer: Stop',
 			options: [{ type: 'checkbox', id: 'hide', label: 'Remove it from the clock', default: true }],
 			callback: timerRun(async (o) => {
-				self.timer.stop()
+				self.genericTimer.stop()
 				if (o.hide && self.driver) await self.hideTimer()
 			}),
 		},
@@ -374,7 +227,7 @@ export function getActions(self, caps) {
 			],
 			callback: timerRun(async (o, context) => {
 				const ms = await parseDurationOpt(o.amount, context)
-				self.timer.adjust(o.dir === 'sub' ? -ms : ms)
+				self.genericTimer.adjust(o.dir === 'sub' ? -ms : ms)
 			}),
 		},
 		timer_visibility: {
@@ -442,7 +295,7 @@ export function getActions(self, caps) {
 					label: 'Progress',
 					default: 'none',
 					choices: [
-						{ id: 'timeline', label: 'Rundown Studio timeline (gradient, playhead, last 5 seconds)' },
+						{ id: 'timeline', label: 'Gradient bar with the last 5 seconds' },
 						{ id: 'simple', label: 'Simple bar' },
 						{ id: 'none', label: 'None' },
 					],
@@ -460,7 +313,7 @@ export function getActions(self, caps) {
 					: []),
 			],
 			callback: timerRun(async (o) => {
-				self.timer.style = {
+				self.genericTimer.style = {
 					format: o.format,
 					warnSec: Number(o.warnSec) || 0,
 					critSec: Number(o.critSec) || 0,
@@ -475,7 +328,7 @@ export function getActions(self, caps) {
 					progress: o.progress === true ? 'simple' : o.progress || 'none',
 					prefix: o.prefix ?? '',
 				}
-				self.timer.endAction = { sound: (o.endSound ?? '').trim() || null }
+				self.genericTimer.endAction = { sound: (o.endSound ?? '').trim() || null }
 			}),
 		},
 
@@ -504,20 +357,20 @@ export function getActions(self, caps) {
 		live_text_start: {
 			name: 'Text: Live text (follows variables)',
 			description:
-				'Keeps the clock in sync with Companion variables, e.g. $(rundown-studio:currentcue_timeleft_mmss). Colours change with the thresholds; a value starting with the overtime sign counts as overtime.',
+				'Keeps the clock in sync with Companion variables, e.g. $(connection:variable). Colours change with the thresholds; a value starting with the overtime sign counts as overtime.',
 			options: [
 				{
 					type: 'textinput',
 					id: 'text',
 					label: 'Text',
-					default: '$(rundown-studio:currentcue_timeleft_mmss)',
+					default: '',
 					useVariables: true,
 				},
 				{
 					type: 'textinput',
 					id: 'value',
 					label: 'Value for colour thresholds (optional)',
-					default: '$(rundown-studio:currentcue_timeleft_ss)',
+					default: '',
 					tooltip: 'A number, or a time like -1:23. Below 0 = overtime colour.',
 					useVariables: true,
 				},
@@ -527,7 +380,7 @@ export function getActions(self, caps) {
 					label: 'Overtime is marked with a leading',
 					default: '+',
 					choices: [
-						{ id: '+', label: '+ (Rundown Studio: +00:12)' },
+						{ id: '+', label: '+ (+00:12)' },
 						{ id: '-', label: '- (-0:12)' },
 					],
 				},
@@ -591,7 +444,6 @@ export function getActions(self, caps) {
 				})
 			}),
 		},
-		...Object.fromEntries(Object.entries(SOURCES).map(([key, src]) => [src.actionId, sourceAction(src, key)])),
 		speaker_timer: {
 			name: 'Speaker Timer: Show on the clock',
 			description:
@@ -627,8 +479,8 @@ export function getActions(self, caps) {
 					label: 'That value is',
 					default: 'elapsed',
 					choices: [
-						{ id: 'elapsed', label: 'Elapsed (counts up), e.g. Rundown Studio' },
-						{ id: 'left', label: 'Time left (counts down), e.g. Stagetimer.io' },
+						{ id: 'elapsed', label: 'Elapsed (counts up)' },
+						{ id: 'left', label: 'Time left (counts down)' },
 					],
 				},
 				{
@@ -677,7 +529,7 @@ export function getActions(self, caps) {
 			],
 			// Companion fills the variables in before the module sees them, and calls subscribe
 			// with fresh values whenever they change: that is how the clock follows them.
-			subscribe: (action) => self.live.refreshFrom(action.id, speakerFields(action.options)),
+			subscribe: (action) => self.live.refreshFrom(action.id, speakerTimerFields(action.options)),
 			callback: run('Speaker Timer', async (o, _context, action) => {
 				const app = sanitizeAppName(o.app, self.textApp)
 				self.queue.reset(app)
@@ -685,7 +537,7 @@ export function getActions(self, caps) {
 				await self.live.set({
 					app,
 					actionInstanceId: action.id,
-					...speakerFields(o),
+					...speakerTimerFields(o),
 					overtimeSign: '+',
 					font: caps.background ? 'small' : 'large',
 					scroll: false,
